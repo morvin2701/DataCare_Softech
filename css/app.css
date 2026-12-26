@@ -970,7 +970,8 @@ table.list tr.needs-reminder td:first-child { box-shadow: inset 3px 0 0 var(--br
 
 /* ===== saved-customer dropdown ===== */
 .ac-wrap { position: relative; }
-.ac-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 40; margin-top: 4px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(16, 24, 40, .16); max-height: 320px; overflow: auto; padding: 4px; }
+.ac-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 40; margin-top: 4px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(16, 24, 40, .16); max-height: min(420px, 55vh); overflow: auto; padding: 4px; overscroll-behavior: contain; }
+.ac-head { position: sticky; top: 0; background: #fff; }
 .ac-head { padding: 6px 10px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
 .ac-item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 7px; cursor: pointer; font: inherit; }
 .ac-item b { display: block; font-size: 13.5px; font-weight: 600; color: var(--text); }

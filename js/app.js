@@ -532,9 +532,8 @@ function refreshCustomerList() { renderCustAc(null); }
 let acIndex = -1;
 function custAcMatches(q) {
   const s = String(q || '').trim().toLowerCase();
-  const all = [...customerIndex().values()].reverse();   // newest first
-  const hit = s ? all.filter(c => [c.company, c.city, c.mobile].some(v => String(v || '').toLowerCase().includes(s))) : all;
-  return hit.slice(0, 8);
+  const all = [...customerIndex().values()].sort((a, b) => a.company.localeCompare(b.company, undefined, { sensitivity: 'base' }));   // A → Z
+  return s ? all.filter(c => [c.company, c.city, c.mobile].some(v => String(v || '').toLowerCase().includes(s))) : all;   // every saved customer (the list scrolls)
 }
 function renderCustAc(q) {
   const box = $('#custAc'); if (!box) return;
@@ -542,7 +541,7 @@ function renderCustAc(q) {
   const list = custAcMatches(q);
   if (!list.length) { box.hidden = true; acIndex = -1; return; }
   const scope = USER ? (canManage() ? regionCodes().map(regionName).join(' + ') + ' customers' : `${teamLabel(REGION)} customers`) : 'Saved customers';
-  box.innerHTML = `<div class="ac-head">${esc(scope)}</div>` + list.map((c, i) => `<button type="button" class="ac-item${i === acIndex ? ' on' : ''}" data-ac="${esc(c.company.trim().toLowerCase())}"><b>${esc(c.company)}</b><small>${esc([c.city, c.mobile].filter(Boolean).join(' · ') || c.contact || '')}</small></button>`).join('');
+  box.innerHTML = `<div class="ac-head">${esc(scope)} · ${list.length}</div>` + list.map((c, i) => `<button type="button" class="ac-item${i === acIndex ? ' on' : ''}" data-ac="${esc(c.company.trim().toLowerCase())}"><b>${esc(c.company)}</b><small>${esc([c.city, c.mobile].filter(Boolean).join(' · ') || c.contact || '')}</small></button>`).join('');
   box.hidden = false;
 }
 function pickCustomer(key) {
