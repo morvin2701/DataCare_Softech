@@ -286,6 +286,7 @@ function formHTML(d) {
       <label class="f">AMC to<input type="date" data-f="amc.to"></label>
     </div>
     <div class="hint" id="amcPeriodHint"></div>
+    <div class="row one"><label class="f">Current AMC ends on <small class="inl">(reminders count down to this date – leave empty for automatic)</small><input type="date" data-f="amc.expiry"></label></div>
     <div class="row">
       <label class="f">A.M.C. amount (${esc(d.currency)})<input type="number" step="any" min="0" data-f="amc.amount"></label>
       <label class="f">Software<input data-f="softwareVersion" list="verList2"></label>
@@ -424,7 +425,7 @@ function syncForm() {
   const amc = doc.type === 'amc';
   ['fsItems', 'fsSoft', 'fsHw', 'fsTerms', 'supportF', 'acceptF', 'signEveryF'].forEach(id => { const el = $('#' + id); if (el) el.style.display = amc ? 'none' : ''; });
   $('#fsAmc').style.display = amc ? '' : 'none';
-  if (amc) { const a = doc.amc || {}; const left = daysUntil(a.to); $('#amcPeriodHint').textContent = a.from && a.to ? `Financial year ${fyLabel(a.from)} · ${left === null ? '' : left < 0 ? `expired ${-left} days ago` : `${left} days left`}` : ''; }
+  if (amc) { const a = doc.amc || {}; const end = a.from ? amcEndOf(doc) : null; const left = daysUntil(end); $('#amcPeriodHint').textContent = a.from && a.to ? `Financial year ${fyLabel(a.from)} · current AMC ends ${end ? fmtDate(end) : ''}${left === null ? '' : left < 0 ? ` (expired ${-left} days ago)` : ` (${left} days left)`}${a.expiry ? '' : ' – automatic'}` : ''; }
   $('#orderRow').style.display = doc.type === 'quotation' || amc ? 'none' : '';
   $('#installF').style.display = doc.type === 'order' ? '' : 'none';
   $('#bankF').style.display = doc.type === 'quotation' ? 'none' : '';

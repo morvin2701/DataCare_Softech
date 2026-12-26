@@ -30,6 +30,7 @@ function ensureAmc(d, S) {
   if (!a.from) a.from = d.date || todayISO();
   if (!a.to) a.to = addYearISO(a.from);
   if (a.amount === undefined) a.amount = Number((S && S.amcAmount) || 0);
+  if (a.expiry === undefined) a.expiry = '';
   const def = (S && S.amcLetter) || DEFAULT_SETTINGS.amcLetter;
   if (!d.amcText || typeof d.amcText !== 'object') d.amcText = clone(def);
   for (const k of Object.keys(def)) if (d.amcText[k] === undefined) d.amcText[k] = clone(def[k]);
@@ -42,9 +43,20 @@ function syncAmcItems(d) {
   const label = `Annual Maintenance Contract – ${fyLabel(d.amc.from)}`;
   d.items = [{ desc: label, amount: round2(d.amc.amount) }];
 }
-/** When the contract a letter is about ends: a renewed letter runs to its own end date; a pending (renewal) letter is
-    about the contract that ends the day before its new period starts. */
-const amcEndOf = d => (d.status === 'Renewed' ? d.amc.to : addDaysISO(d.amc.from, -1));
+/** When the contract a letter is about ends (what the reminders count down to):
+    - a date typed in "Current AMC ends on" always wins;
+    - a renewed (paid) letter runs to its own end date;
+    - a pending letter whose period starts in the future or started within the last month is a renewal reminder,
+      so the contract it is about ends the day before that period starts;
+    - a pending letter whose period has been running for longer is the record of the current contract, which ends
+      on the period's own end date. */
+const amcEndOf = d => {
+  const a = d.amc || {};
+  if (a.expiry) return a.expiry;
+  if (d.status === 'Renewed') return a.to;
+  const started = daysUntil(a.from);
+  return started !== null && started < -30 ? a.to : addDaysISO(a.from, -1);
+};
 /** Days left on a contract, the reminder stage it is in (30 / 15 / 5) and whether a newer letter replaced it. */
 function amcInfo(d) {
   const left = daysUntil(d.amc && d.amc.from ? amcEndOf(d) : null);
