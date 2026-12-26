@@ -104,8 +104,10 @@ async function loadFromServer() {
       if (!ALL_S[c].branches[c]) ALL_S[c].branches[c] = branchDefaults(c);
     }
     S = ALL_S[REGION];
-    if (remoteDocs.length || !localDocs.length) docs = remoteDocs;
-    else {
+    if (remoteDocs.length || !localDocs.length) {
+      docs = remoteDocs;
+      if (USER && !canManage()) docs = docs.filter(d => d.branch === USER.homeRegion);   // members: own branch only
+    } else {
       // first connection ever: copy this browser's documents (own team only) to the database
       docs = localDocs.filter(d => canEdit(d));
       docs.forEach(d => API.putDoc(d).catch(err => { if (err.status === 409) resolveDuplicateNumber(d.id, d.number); }));
@@ -255,7 +257,7 @@ function formHTML(d) {
   <fieldset class="fs"><legend>Activity</legend><div id="histBox">${historyHTML(d)}</div></fieldset>
 
   <fieldset class="fs"><legend>Customer</legend>
-    <div class="row one"><label class="f">Company Name<input data-f="customer.company" list="custList" autocomplete="off" placeholder="Start typing – saved customers autofill"></label></div>
+    <div class="row one"><label class="f ac-wrap">Company Name<input data-f="customer.company" autocomplete="off" placeholder="Start typing – saved customers autofill"><div class="ac-list" id="custAc" hidden></div></label></div>
     <div class="row one"><label class="f">Contact Person<input data-f="customer.contact"></label></div>
     <div class="row one"><label class="f">Address<input data-f="customer.address" placeholder="e.g. Gold Souq, Dubai, U.A.E."></label></div>
     <div class="row">
@@ -271,7 +273,6 @@ function formHTML(d) {
       <div><div class="hint">Customer type</div><div class="seg" data-seg="customerType">
         <button type="button" data-v="existing">Existing</button><button type="button" data-v="new">New</button></div></div>
     </div>
-    <datalist id="custList"></datalist>
     <datalist id="countryList"><option value="UAE"><option value="India"><option value="Oman"><option value="Qatar"><option value="Saudi Arabia"><option value="Bahrain"><option value="Kuwait"></datalist>
   </fieldset>
 
@@ -525,9 +526,33 @@ function customerIndex() {
     .forEach(d => { if (d.customer.company.trim()) m.set(d.customer.company.trim().toLowerCase(), d.customer); });
   return m;
 }
-function refreshCustomerList() {
-  const dl = $('#custList');
-  if (dl) dl.innerHTML = [...customerIndex().values()].map(c => `<option value="${esc(c.company)}">${esc([c.city, c.mobile].filter(Boolean).join(' · '))}</option>`).join('');
+function refreshCustomerList() { renderCustAc(null); }
+
+/* ----- saved-customer dropdown (the team's own customers: a member sees their branch's, a lead or administrator the group's) ----- */
+let acIndex = -1;
+function custAcMatches(q) {
+  const s = String(q || '').trim().toLowerCase();
+  const all = [...customerIndex().values()].reverse();   // newest first
+  const hit = s ? all.filter(c => [c.company, c.city, c.mobile].some(v => String(v || '').toLowerCase().includes(s))) : all;
+  return hit.slice(0, 8);
+}
+function renderCustAc(q) {
+  const box = $('#custAc'); if (!box) return;
+  if (q === null) { box.hidden = true; acIndex = -1; return; }
+  const list = custAcMatches(q);
+  if (!list.length) { box.hidden = true; acIndex = -1; return; }
+  const scope = USER ? (canManage() ? regionCodes().map(regionName).join(' + ') + ' customers' : `${teamLabel(REGION)} customers`) : 'Saved customers';
+  box.innerHTML = `<div class="ac-head">${esc(scope)}</div>` + list.map((c, i) => `<button type="button" class="ac-item${i === acIndex ? ' on' : ''}" data-ac="${esc(c.company.trim().toLowerCase())}"><b>${esc(c.company)}</b><small>${esc([c.city, c.mobile].filter(Boolean).join(' · ') || c.contact || '')}</small></button>`).join('');
+  box.hidden = false;
+}
+function pickCustomer(key) {
+  const hit = customerIndex().get(key);
+  if (!hit) return;
+  doc.customer = clone(hit);
+  doc.customerType = 'existing';
+  renderCustAc(null);
+  syncForm(); changed();
+  toast('Customer details filled from saved records');
 }
 
 function changed() {
@@ -607,6 +632,22 @@ function setBranch(br) {
 }
 
 function bindForm() {
+  // saved-customer dropdown on the company field
+  const formEl = $('#form');
+  formEl.addEventListener('focusin', e => { if (e.target.matches('[data-f="customer.company"]')) { acIndex = -1; renderCustAc(e.target.value); } });
+  formEl.addEventListener('input', e => { if (e.target.matches('[data-f="customer.company"]')) { acIndex = -1; renderCustAc(e.target.value); } });
+  formEl.addEventListener('click', e => { if (e.target.matches('[data-f="customer.company"]') && $('#custAc') && $('#custAc').hidden) { acIndex = -1; renderCustAc(e.target.value); } });   // already focused: open again on click
+  formEl.addEventListener('keydown', e => {
+    if (!e.target.matches('[data-f="customer.company"]')) return;
+    const box = $('#custAc'); if (!box || box.hidden) return;
+    const items = $$('.ac-item', box);
+    if (e.key === 'ArrowDown') { e.preventDefault(); acIndex = Math.min(items.length - 1, acIndex + 1); items.forEach((it, i) => it.classList.toggle('on', i === acIndex)); items[acIndex] && items[acIndex].scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); acIndex = Math.max(0, acIndex - 1); items.forEach((it, i) => it.classList.toggle('on', i === acIndex)); }
+    else if (e.key === 'Enter') { if (acIndex >= 0 && items[acIndex]) { e.preventDefault(); pickCustomer(items[acIndex].dataset.ac); } }
+    else if (e.key === 'Escape') { renderCustAc(null); }
+  });
+  formEl.addEventListener('mousedown', e => { const it = e.target.closest('.ac-item'); if (it) { e.preventDefault(); pickCustomer(it.dataset.ac); } });
+  document.addEventListener('click', e => { if (!e.target.closest('.ac-wrap')) renderCustAc(null); });
   const form = $('#form');
   form.addEventListener('input', e => {
     const el = e.target;
@@ -923,6 +964,7 @@ function regionTabsHTML(current, count) {
   const tab = (r, label) => `<button type="button" data-region="${r}" class="${current === r ? 'on' : ''}">${label} <span>${count(r)}</span></button>`;
   const label = c => `${regionInfo(c).flag || ''} ${esc(regionLong(c))}`.trim();
   const sep = separateCodes();
+  if (USER && !canManage()) return tab(REGION, label(REGION));   // members see their own branch only
   return (REGION ? '' : tab('', 'All')) + regionCodes().map(c => tab(c, label(c))).join('')
     + (sep.length ? `<span class="tabs-sep" aria-hidden="true"></span>` + sep.map(c => tab(c, label(c))).join('') : '');
 }

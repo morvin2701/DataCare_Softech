@@ -70,7 +70,7 @@ function premiumHeader(d, S, first) {
   const head = d.type === 'amc'
     ? `<div class="p-head amc">
       <div class="p-hcol">${brand}<div class="p-meta left"><span>Ref. No.</span><b>${esc(d.number)}</b></div></div>
-      <div class="p-hcol right"><div class="p-title-row">${paid}<div class="p-title">${title}</div></div><div class="p-meta"><span>Date</span><b>${esc(fmtDate(d.date))}</b></div></div>
+      <div class="p-hcol right"><div class="p-title-row"><div class="p-title">${title}</div></div><div class="p-meta-row">${paid ? paid.replace('class="p-paid"', 'class="p-paid sm"') : ''}<div class="p-meta"><span>Date</span><b>${esc(fmtDate(d.date))}</b></div></div></div>
     </div>`
     : `<div class="p-head">
       ${brand}

@@ -223,7 +223,8 @@ app.put('/api/settings/:region', requireUser, wrap(async (req, res) => {
 }));
 
 /* ---------- documents ---------- */
-app.get('/api/docs', requireUser, wrap(async (req, res) => res.json(await db.listDocs(managesAllTeams(req.user) ? null : groupOf(req.user)))));
+// an administrator sees every team's documents, a team lead the group's, a member only their own branch's
+app.get('/api/docs', requireUser, wrap(async (req, res) => res.json(await db.listDocs(managesAllTeams(req.user) ? null : groupOf(req.user), manages(req.user) ? null : req.user.homeRegion))));
 
 app.put('/api/docs/:id', requireUser, wrap(async (req, res) => {
   const d = req.body;

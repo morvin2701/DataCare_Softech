@@ -698,3 +698,5 @@
 .tpl-premium.doc-amc .p-sigbox .p-stamp-img { height: 42px; max-height: 42px; }
 .tpl-premium.doc-amc .p-amc-contact { min-height: 44px; }
 .tpl-premium.doc-amc .p-amc-note { padding: 5px 12px; }
+.tpl-premium .p-meta-row { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.tpl-premium .p-paid.sm { padding: 2px 8px 2px 10px; font-size: 10px; letter-spacing: 1.8px; border-width: 1.5px; }

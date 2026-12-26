@@ -330,8 +330,8 @@ async function putSettings(region, data, by, request = pool.request()) {
 }
 
 /* ---------- documents ---------- */
-async function listDocs(group) {
-  const codes = group ? regionsInGroup(group) : null;
+async function listDocs(group, region) {
+  const codes = region ? [region] : group ? regionsInGroup(group) : null;   // region: one branch only (members)
   const r = await pool.request().query('SELECT Branch, Data FROM dbo.Documents ORDER BY UpdatedAt DESC');
   return r.recordset.filter(row => !codes || codes.includes(row.Branch)).map(row => JSON.parse(row.Data));
 }
