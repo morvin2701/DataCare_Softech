@@ -42,9 +42,12 @@ function syncAmcItems(d) {
   const label = `Annual Maintenance Contract – ${fyLabel(d.amc.from)}`;
   d.items = [{ desc: label, amount: round2(d.amc.amount) }];
 }
+/** When the contract a letter is about ends: a renewed letter runs to its own end date; a pending (renewal) letter is
+    about the contract that ends the day before its new period starts. */
+const amcEndOf = d => (d.status === 'Renewed' ? d.amc.to : addDaysISO(d.amc.from, -1));
 /** Days left on a contract, the reminder stage it is in (30 / 15 / 5) and whether a newer letter replaced it. */
 function amcInfo(d) {
-  const left = daysUntil(d.amc && d.amc.to);
+  const left = daysUntil(d.amc && d.amc.from ? amcEndOf(d) : null);
   const renewedBy = docs.find(x => x.type === 'amc' && x.renewsId === d.id) || null;
   let stage = null;
   if (left !== null) for (const s of AMC_STAGES) if (left <= s) stage = s;
@@ -200,7 +203,7 @@ function renderAmc() {
   }
   $('#amcEmpty').hidden = true;
   table.innerHTML = `<thead><tr><th>Party</th><th>License · Software</th><th>AMC period</th><th>Days</th><th class="num">Amount</th><th>Status</th><th class="act-col"><span class="sr">Actions</span></th></tr></thead>
-    <tbody>${list.map(x => { const d = x.d, i = x.i, f = payFigures(d); const ed = canEdit(d); const stage = i.active && i.stage ? i.stage : null; return `
+    <tbody>${list.map(x => { const d = x.d, i = x.i, f = payFigures(d); const ed = canEdit(d); const stage = i.open && i.stage ? i.stage : null; return `
       <tr data-id="${d.id}" class="${i.renewedBy ? 'muted-row' : ''}${stage && !(d.amcReminded || []).includes(stage) && stage !== 'expired' ? ' needs-reminder' : ''}" tabindex="0">
         <td><div class="cell-main"><span class="type-dot amc"></span>${esc(d.customer.company) || '<i class="muted">No company name</i>'}</div><div class="cell-sub">${[d.customer.city, d.customer.mobile].filter(Boolean).map(esc).join(' · ') || esc(d.number)}</div></td>
         <td><div class="cell-main">${esc(d.amc.licenseNo) || '<i class="muted">—</i>'}</div><div class="cell-sub">${esc(d.softwareVersion || '')}${d.edition ? ' ' + esc(d.edition) : ''}${d.amc.installDate ? ` · installed ${esc(niceDate(d.amc.installDate))}` : ''}</div></td>
@@ -223,7 +226,8 @@ function renderAmc() {
 function amcReminderText(d) {
   const S = SB(d.branch); const a = d.amc || {}; const f = payFigures(d); const i = amcInfo(d);
   const co = S.companyName || S.legalName;
-  const when = i.left < 0 ? `expired on ${fmtDate(a.to)}` : i.left === 0 ? 'expires today' : `expires on ${fmtDate(a.to)} (${i.left} days left)`;
+  const end = amcEndOf(d);
+  const when = i.left < 0 ? `expired on ${fmtDate(end)}` : i.left === 0 ? 'expires today' : `expires on ${fmtDate(end)} (${i.left} days left)`;
   return `Dear ${d.customer.company || 'Sir / Madam'},\nYour A.M.C. for ${d.softwareVersion || 'the software'}${a.licenseNo ? ` (License ${a.licenseNo})` : ''} ${when}.\nRenewal amount: ${money(f.due > 0.004 ? f.due : f.total, d.currency)} for ${fmtDate(a.from)} to ${fmtDate(a.to)}.\nKindly renew to continue enjoying prompt service support.\n– ${co}`;
 }
 
@@ -232,8 +236,9 @@ function renderAmcBanner() {
   const el = $('#amcBanner');
   if (!el) return;
   if (!USER && API.online) { el.hidden = true; return; }
-  const due = docs.filter(d => d.type === 'amc' && canEdit(d)).map(d => ({ d, i: amcInfo(d) })).filter(x => x.i.active && x.i.stage && x.i.stage !== 'expired' && !(x.d.amcReminded || []).includes(x.i.stage));
-  const expired = docs.filter(d => d.type === 'amc' && canEdit(d)).map(d => ({ d, i: amcInfo(d) })).filter(x => x.i.open && x.i.left !== null && x.i.left < 0 && x.d.status !== 'Pending');
+  // reminders are due for renewed contracts nearing their end and for pending renewal letters whose current contract is ending
+  const due = docs.filter(d => d.type === 'amc' && canEdit(d)).map(d => ({ d, i: amcInfo(d) })).filter(x => x.i.open && x.i.stage && x.i.stage !== 'expired' && !(x.d.amcReminded || []).includes(x.i.stage));
+  const expired = docs.filter(d => d.type === 'amc' && canEdit(d)).map(d => ({ d, i: amcInfo(d) })).filter(x => x.i.open && x.i.left !== null && x.i.left < 0);   // ended contracts, renewal letter sent or not
   if (!due.length && !expired.length) { el.hidden = true; return; }
   const parts = [];
   for (const s of AMC_STAGES) { const n = due.filter(x => x.i.stage === s).length; if (n) parts.push(`<b>${n}</b> within ${s} days`); }
