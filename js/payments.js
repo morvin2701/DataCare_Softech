@@ -171,6 +171,7 @@ function renderPayments() {
         <div class="pay-sub">${[p.city, p.mobile].filter(Boolean).map(esc).join(' · ')}${p.city || p.mobile ? ' · ' : ''}<span class="chip">${esc(regionName(p.branch))}</span>${p.mixed ? ' <span class="chip warn">mixed currencies</span>' : ''}</div>
       </div>
       <div class="pay-actions">
+        ${partyDocs(p).every(canEdit) ? `<button class="btn" data-pay-act="rename" title="Correct the firm's name on all of its documents – two spellings become one party">${icon('edit')} Rename / merge</button>` : ''}
         ${p.mobile && p.due > 0.004 ? `<a class="btn" href="${waLink(p.mobile, p.branch, reminderText(p))}" target="_blank" rel="noopener">${icon('wa')} Send reminder</a>` : ''}
         ${canRecord ? `<button class="btn primary" data-pay-act="record"${p.due > 0.004 ? '' : ' disabled title="Nothing is due from this party"'}>+ Record payment</button>` : `<span class="muted small">View only – ${p.docs.length ? theTeam(p.branch) + ' records these payments.' : 'all of this party’s orders have been invoiced; record payments on the invoice.'}</span>`}
       </div>
@@ -205,6 +206,7 @@ function bindPayments() {
       const p = payView.party ? findParty(payView.party) : null;
       const a = act.dataset.payAct;
       if (a === 'record') { recordPayment(p, act.dataset.doc); return; }
+      if (a === 'rename') { renameParty(p); return; }
       if (a === 'receipt') { act.disabled = true; act.classList.add('busy'); await exportReceipt(act.dataset.rc); act.disabled = false; act.classList.remove('busy'); return; }
       if (a === 'del') { removeReceipt(p, act.dataset.rc); return; }
       if (a === 'open') { const d = docs.find(x => x.id === act.dataset.doc); if (d && await confirmDiscard()) { openDoc(clone(d)); showView('editor'); window.scrollTo(0, 0); } return; }
@@ -333,6 +335,42 @@ async function removeReceipt(party, rc) {
   if ($('#view-docs').classList.contains('active')) renderDocs();
   toast(`Payment ${rc} removed`);
   await Promise.all(touched.map(d => remotePutDoc(d)));
+}
+
+/** Corrects a firm's name on every document it has (quotations too). Give it another party's exact name and the two
+    become one party – the way to fix "Aurex Gold Smit" vs "Aurex Gold Simth LLC". */
+async function renameParty(party) {
+  if (!party) return;
+  const mine = docs.filter(d => partyKey(d) === party.key);
+  if (!mine.every(canEdit)) { toast(`Only ${theTeam(party.branch)} can change these documents.`, true); return; }
+  const others = partyList(d => d.branch === party.branch).filter(x => x.key !== party.key).map(x => x.name).sort((a, b) => a.localeCompare(b));
+  const v = await formDialog({
+    title: `Rename ${party.name}`,
+    ok: 'Rename',
+    fields: [
+      { name: 'name', label: 'Correct name of the firm', value: party.name, required: true, full: true, hint: `Changed on ${mine.length} document${mine.length === 1 ? '' : 's'} (quotations, order forms, invoices, AMC letters)` },
+      ...(others.length ? [{ name: 'into', label: 'Or merge into an existing party', type: 'select', full: true, value: '', options: [['', '— keep the name typed above —'], ...others.map(n => [n, n])] }] : [])
+    ],
+    submit: async vals => {
+      const name = String(vals.into || vals.name || '').trim();
+      if (!name) throw new Error('Enter the firm\'s name.');
+      if (name.toLowerCase() === party.name.toLowerCase() && name === party.name) throw new Error('That is the same name.');
+      for (const d of mine) {
+        normalizeDoc(d);
+        addHistory(d, 'renamed', { by: (USER && USER.displayName) || '', note: `${d.customer.company} → ${name}` });
+        d.customer.company = name;
+        commitDoc(d);
+      }
+      Store.set('dc_docs', docs);
+      await Promise.all(mine.map(d => remotePutDoc(d)));
+      vals._name = name;
+    }
+  });
+  if (!v) return;
+  payView.party = String(v._name).trim().toLowerCase().replace(/\s+/g, ' ');
+  renderPayments();
+  if ($('#view-docs').classList.contains('active')) renderDocs();
+  toast(`Renamed to ${v._name} on ${mine.length} document${mine.length === 1 ? '' : 's'}`);
 }
 
 /* ---------------- messages ---------------- */

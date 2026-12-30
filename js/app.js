@@ -1331,7 +1331,7 @@ async function openSignedFile(fileId, name = '') {
 }
 
 /* ----- activity panel in the editor ----- */
-const ACTION_LABEL = { created: 'Created', status: 'Status changed', upload: 'Signed copy uploaded', payment: 'Payment received', 'payment-removed': 'Payment removed', reminder: 'AMC reminder sent' };
+const ACTION_LABEL = { created: 'Created', status: 'Status changed', upload: 'Signed copy uploaded', payment: 'Payment received', 'payment-removed': 'Payment removed', reminder: 'AMC reminder sent', renamed: 'Party renamed' };
 function historyHTML(d) {
   const items = [...(d.history || [])].reverse();
   const sf = d.signedFile;
