@@ -115,7 +115,7 @@ label.chk { display: flex; align-items: center; gap: 7px; font-size: 13px; margi
 .pages .page { margin: 0 auto 22px; box-shadow: 0 2px 12px rgba(0,0,0,.18); }
 
 /* off-screen layout area */
-#render-area { position: fixed; left: -12000px; top: 0; width: 794px; pointer-events: none; }
+#render-area, .render-scratch { position: fixed; left: -12000px; top: 0; width: 794px; pointer-events: none; }
 
 /* panels (docs / settings) */
 .panel { flex: 1; overflow: auto; padding: 24px 28px 60px; }

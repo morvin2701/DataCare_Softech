@@ -821,11 +821,15 @@ let renderTimer;
 function scheduleRender() { clearTimeout(renderTimer); renderTimer = setTimeout(renderPreview, 120); }
 
 function renderPreview() {
-  const area = $('#render-area');
+  // laid out in a scratch area of its own, so a PDF being made in #render-area at the same moment is not swallowed
+  const area = document.createElement('div');
+  area.className = 'render-scratch';
+  document.body.appendChild(area);
   renderPages(doc, SB(doc.branch), area);
   const prev = $('#preview');
   prev.innerHTML = '';
   while (area.firstChild) prev.appendChild(area.firstChild);
+  area.remove();
   applyZoom();
   const b = BRANCH_NAMES[doc.branch];
   $('#docLabel').textContent = `${docTitle(doc)} ${doc.number || ''} · ${b}${isSaved(doc) ? '' : ' · new'}`;

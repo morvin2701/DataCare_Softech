@@ -311,7 +311,7 @@ async function recordPayment(party, presetDocId) {
   if ($('#view-docs').classList.contains('active')) renderDocs();
   toast(`Payment of ${money(v._amount, cur)} recorded – ${v._receipt}`);
   const dl = await ask({ title: 'Payment recorded', message: `Receipt ${v._receipt}\n${money(v._amount, cur)} received from ${party.name} by ${v.mode}.\nBalance due now: ${v._dueAfter > 0.004 ? money(v._dueAfter, cur) : 'Nil – fully paid'}.`, ok: 'Download receipt', cancel: 'Close' });
-  if (dl) exportReceipt(v._receipt);
+  if (dl) await exportReceipt(v._receipt);
 }
 
 async function removeReceipt(party, rc) {
