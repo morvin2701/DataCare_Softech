@@ -673,6 +673,9 @@
 
 /* AMC letter header: two columns whose bottoms line up – Ref. No. under the brand, Date under the title */
 .tpl-premium .p-head.amc { align-items: stretch; }
+/* the AMC title always sits on two lines ("AMC" over "REMINDER" / "INVOICE"), right-aligned, clear of the brand */
+.tpl-premium .p-head.amc .p-title.two { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; line-height: .95; white-space: nowrap; }
+.tpl-premium .p-head.amc .p-hcol.right { flex: none; }
 .tpl-premium .p-hcol { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0; }
 .tpl-premium .p-hcol.right { align-items: flex-end; text-align: right; }
 .tpl-premium .p-head.amc .p-meta { margin-top: 0; }
