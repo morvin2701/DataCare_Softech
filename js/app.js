@@ -292,6 +292,11 @@ function formHTML(d) {
       <label class="f">Software<input data-f="softwareVersion" list="verList2"></label>
     </div>
     <datalist id="verList2">${S.softwareVersions.map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+    <div class="pay-box amc-pay" id="amcPayBox">
+      <div class="hint">Payment status</div>
+      <div class="amc-pay-row"><span id="amcPayState"></span><button type="button" class="btn sm" id="amcPayBtn">Record payment…</button></div>
+      <div class="amc-pay-note" id="amcPayNote"></div>
+    </div>
     <label class="chk"><input type="checkbox" data-f="taxEnabled"> Add ${esc(d.taxLabel || 'tax')} (${esc(String(d.taxRate || 0))}%)</label>
     <label class="chk"><input type="checkbox" data-f="showBank"> Print bank details &amp; UPI QR code (from Settings → Branches)</label>
     <label class="chk"><input type="checkbox" data-f="showWords"> Show amount in words</label>
@@ -425,7 +430,20 @@ function syncForm() {
   const amc = doc.type === 'amc';
   ['fsItems', 'fsSoft', 'fsHw', 'fsTerms', 'supportF', 'acceptF', 'signEveryF'].forEach(id => { const el = $('#' + id); if (el) el.style.display = amc ? 'none' : ''; });
   $('#fsAmc').style.display = amc ? '' : 'none';
-  if (amc) { const a = doc.amc || {}; const end = a.from ? amcEndOf(doc) : null; const left = daysUntil(end); $('#amcPeriodHint').textContent = a.from && a.to ? `Financial year ${fyLabel(a.from)} · current AMC ends ${end ? fmtDate(end) : ''}${left === null ? '' : left < 0 ? ` (expired ${-left} days ago)` : ` (${left} days left)`}${a.expiry ? '' : ' – automatic'}` : ''; }
+  if (amc) {
+    // payment state of the letter: what it prints as, and the button that records the money (the letter must be saved first)
+    const f = payFigures(doc), box = $('#amcPayBox');
+    box.classList.toggle('paid', f.due <= 0.004 && f.total > 0);
+    const pm = doc.payment || {};
+    $('#amcPayState').innerHTML = f.total > 0 && f.due <= 0.004
+      ? `<b class="ok">Paid in full</b>${pm.date ? ` · ${esc(fmtDate(pm.date))}` : ''}${pm.mode ? ` · ${esc(pm.mode)}` : ''}`
+      : f.received > 0.004 ? `<b class="warn">Part paid</b> · received ${esc(money(f.received, doc.currency))} · due ${esc(money(f.due, doc.currency))}`
+      : `<b class="bad">Unpaid</b> · ${esc(money(f.due, doc.currency))} due`;
+    const saved = isSaved(doc) && docs.some(x => x.id === doc.id);
+    $('#amcPayBtn').hidden = f.due <= 0.004 || readOnly;
+    $('#amcPayBtn').disabled = !saved || dirty;
+    $('#amcPayNote').textContent = f.due <= 0.004 && f.total > 0 ? 'Prints as an AMC Invoice.' : !saved ? 'Prints as an AMC Reminder. Save the letter, then record the payment here or on the AMC page.' : dirty ? 'Prints as an AMC Reminder. Save your changes, then record the payment.' : 'Prints as an AMC Reminder until the amount is received in full.';
+    const a = doc.amc || {}; const end = a.from ? amcEndOf(doc) : null; const left = daysUntil(end); $('#amcPeriodHint').textContent = a.from && a.to ? `Financial year ${fyLabel(a.from)} · current AMC ends ${end ? fmtDate(end) : ''}${left === null ? '' : left < 0 ? ` (expired ${-left} days ago)` : ` (${left} days left)`}${a.expiry ? '' : ' – automatic'}` : ''; }
   $('#orderRow').style.display = doc.type === 'quotation' || amc ? 'none' : '';
   $('#installF').style.display = doc.type === 'order' ? '' : 'none';
   $('#bankF').style.display = doc.type === 'quotation' ? 'none' : '';
@@ -634,6 +652,17 @@ function setBranch(br) {
 function bindForm() {
   // saved-customer dropdown on the company field
   const formEl = $('#form');
+  // "Record payment…" on an AMC letter: the same dialog as the Payments page, for this letter; the editor then shows the paid letter
+  formEl.addEventListener('click', async e => {
+    if (!e.target.closest('#amcPayBtn')) return;
+    const saved = docs.find(x => x.id === doc.id);
+    if (!saved || dirty) { toast('Save the letter first, then record the payment.'); return; }
+    const party = partyOfDoc(saved);
+    if (!party) { toast('Give the party a company name first.', true); return; }
+    await recordPayment(party, saved.id);
+    const fresh = docs.find(x => x.id === saved.id);
+    if (fresh) { openDoc(clone(fresh)); renderAmcBanner(); }
+  });
   formEl.addEventListener('focusin', e => { if (e.target.matches('[data-f="customer.company"]')) { acIndex = -1; renderCustAc(e.target.value); } });
   formEl.addEventListener('input', e => { if (e.target.matches('[data-f="customer.company"]')) { acIndex = -1; renderCustAc(e.target.value); } });
   formEl.addEventListener('click', e => { if (e.target.matches('[data-f="customer.company"]') && $('#custAc') && $('#custAc').hidden) { acIndex = -1; renderCustAc(e.target.value); } });   // already focused: open again on click
