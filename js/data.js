@@ -148,6 +148,11 @@ const DEFAULT_SETTINGS = {
     note: 'If the A.M.C. is not renewed, a service charge per visit will apply as per the visit location.',
     closing: ['We ensure that you are satisfied with the services provided by us.', 'We look forward to serving your organization.']
   },
+  // what a paid letter (AMC Invoice) says instead, unless the subject / body were edited on the letter itself
+  amcLetterPaid: {
+    subject: 'Annual Maintenance Contract – Payment Received',
+    body: 'We thank you for renewing the A.M.C. and confirm the receipt of your payment. Your A.M.C. is active for the period mentioned below, and you continue to get the advantage of our prompt service support.'
+  },
   logo: null,
   stamp: null,
   terms: { quotation: QUOTATION_TERMS, order: ORDER_TERMS, invoice: INVOICE_TERMS },

@@ -74,8 +74,11 @@ function buildBlocksAmc(d, S) {
   const add = (html, opts = {}) => blocks.push({ html, ...opts });
   const cur = d.currency;
   const T = docTotals(d);
-  const a = d.amc || {}, tx = d.amcText || {};
-  const c = d.customer || {};
+  const a = d.amc || {}, c = d.customer || {};
+  // once paid, the letter is an AMC Invoice: the renewal request becomes a confirmation (text edited by hand stays)
+  const def = (S && S.amcLetter) || DEFAULT_SETTINGS.amcLetter, paidTx = DEFAULT_SETTINGS.amcLetterPaid;
+  const tx = { ...(d.amcText || {}) };
+  if (isPaidAmc(d)) for (const k of ['subject', 'body']) if (!String(tx[k] || '').trim() || tx[k] === def[k] || tx[k] === DEFAULT_SETTINGS.amcLetter[k]) tx[k] = paidTx[k];
   const uae = /^(uae|u\.a\.e\.?|united arab emirates)$/i.test((c.country || '').trim());
   const line = (k, v) => (v ? `<div class="p-line">${k ? `<span>${k}</span>` : ''}${esc(v)}</div>` : '');
   const place = [c.city && `${uae ? 'Emirate' : 'City'}: ${c.city}`, c.country && `Country: ${c.country}`].filter(Boolean);
@@ -101,7 +104,7 @@ function buildBlocksAmc(d, S) {
           ${a.installDate ? `<span>Install Date</span><b>${esc(fmtDate(a.installDate))}</b>` : ''}
           ${d.softwareVersion ? `<span>Software</span><b>${esc(d.softwareVersion)}${d.edition ? ' ' + esc(d.edition) : ''}</b>` : ''}
           <span>AMC Period</span><b>${esc(fmtDate(a.from))} – ${esc(fmtDate(a.to))} <span class="p-fy">(FY ${esc(fyLabel(a.from))})</span></b>
-          ${d.status === 'Renewed' ? `<span>Status</span><b>Renewed ✓</b>` : ''}
+          ${isPaidAmc(d) ? `<span>Payment</span><b>Received in full${d.payment && d.payment.date ? ' · ' + esc(fmtDate(d.payment.date)) : ''}${d.payment && d.payment.mode ? ' · ' + esc(d.payment.mode) : ''}</b>` : d.status === 'Renewed' ? `<span>Status</span><b>Renewed ✓</b>` : ''}
         </div>
       </div>
     </div>`, { preferFirst: true });
@@ -119,7 +122,7 @@ function buildBlocksAmc(d, S) {
   let tot = tr('A.M.C. Amount', pMoney(T.sub, cur));
   if (T.disc) tot += tr('Discount', '− ' + pMoney(T.disc, cur));
   if (d.taxEnabled) tot += tr(`${esc(d.taxLabel)} @ ${Number(d.taxRate) || 0}%`, pMoney(T.tax, cur));
-  const settled = d.status === 'Renewed' && T.balance <= 0.004;
+  const settled = isPaidAmc(d);
   if (settled) tot += `<div class="p-grand paid"><span>Amount Received</span><b>${esc(cur)} ${pMoney(T.total, cur)}</b></div>`;
   else {
     tot += `<div class="p-grand"><span>Payable Amount</span><b>${esc(cur)} ${pMoney(T.total, cur)}</b></div>`;
@@ -177,7 +180,7 @@ function renderAmc() {
   const active = open.filter(x => x.d.status === 'Renewed' && x.i.left >= 0);
   const expiring = active.filter(x => x.i.left <= 30);
   const expired = open.filter(x => x.i.left < 0);
-  const pending = open.filter(x => x.d.status === 'Pending');
+  const pending = open.filter(x => payFigures(x.d).due > 0.004);   // letters whose amount is still to come in
   const cur = (all[0] && all[0].d.currency) || (SB(amcView.region || REGION || 'UAE').branches[amcView.region || REGION || 'UAE'] || branchDefaults(amcView.region || REGION || 'UAE')).currency;
   const sumOf = list => round2(list.reduce((s, x) => s + payFigures(x.d).total, 0));
 
@@ -205,6 +208,7 @@ function renderAmc() {
     const cls = i.left < 0 ? 'off' : i.left <= 5 ? 'hot' : i.left <= 30 ? 'warn' : 'ok';
     return `<span class="amc-pill ${cls}">${amcLabelFor(i)}</span>`;
   };
+  const payPill = d => { const f = payFigures(d); return f.due <= 0.004 ? '<span class="amc-pill ok">Paid</span>' : f.received > 0.004 ? `<span class="amc-pill warn">Part paid · due ${amt(f.due, d.currency)}</span>` : '<span class="amc-pill off">Unpaid</span>'; };
   const reminded = x => AMC_STAGES.filter(s => (x.d.amcReminded || []).includes(s)).map(s => `${s}d`).join(' · ');
   const statusSel = d => `<select class="status-sel s-${esc(d.status).replace(/\s+/g, '-')}" data-amc-status aria-label="Status"${canEdit(d) ? '' : ' disabled'}>${STATUSES.amc.map(st => opt(st, st, d.status)).join('')}</select>`;
   const table = $('#amcTable');
@@ -221,11 +225,12 @@ function renderAmc() {
         <td><div class="cell-main">${esc(d.amc.licenseNo) || '<i class="muted">—</i>'}</div><div class="cell-sub">${esc(d.softwareVersion || '')}${d.edition ? ' ' + esc(d.edition) : ''}${d.amc.installDate ? ` · installed ${esc(niceDate(d.amc.installDate))}` : ''}</div></td>
         <td class="nowrap"><div class="cell-main">${esc(niceDate(d.amc.from))} – ${esc(niceDate(d.amc.to))}</div><div class="cell-sub">${esc(d.number)} · FY ${esc(fyLabel(d.amc.from))}</div></td>
         <td>${pill(x)}${reminded(x) ? `<div class="cell-sub">reminded ${reminded(x)}</div>` : ''}</td>
-        <td class="num"><div class="cell-main">${amt(f.total, d.currency)} <small>${esc(d.currency)}</small></div>${f.due > 0.004 && f.received ? `<div class="cell-sub">Received ${amt(f.received, d.currency)} · Due ${amt(f.due, d.currency)}</div>` : f.due > 0.004 ? '<div class="cell-sub">unpaid</div>' : '<div class="cell-sub">paid</div>'}</td>
+        <td class="num"><div class="cell-main">${amt(f.total, d.currency)} <small>${esc(d.currency)}</small></div><div class="cell-sub">${payPill(d)}</div></td>
         <td>${statusSel(d)}</td>
         <td class="act-col"><div class="acts">
           <button class="icon-act" data-amc-act="open" title="${ed ? 'Open & edit' : 'View'}">${icon(ed ? 'edit' : 'eye')}</button>
           <button class="icon-act" data-amc-act="pdf" title="Download PDF">${icon('pdf')}</button>
+          ${ed && f.due > 0.004 && !i.renewedBy ? `<button class="icon-act" data-amc-act="pay" title="Record payment received">${icon('wallet')}</button>` : '<span class="icon-gap"></span>'}
           ${ed && !i.renewedBy ? `<button class="icon-act" data-amc-act="renew" title="Renew: make next year's letter">${icon('convert')}</button>` : '<span class="icon-gap"></span>'}
           ${d.customer.mobile ? `<a class="icon-act" href="${waLink(d.customer.mobile, d.branch, amcReminderText(d))}" target="_blank" rel="noopener" title="Send reminder on WhatsApp">${icon('wa')}</a>` : '<span class="icon-gap"></span>'}
           ${ed && stage && stage !== 'expired' && !(d.amcReminded || []).includes(stage) ? `<button class="icon-act" data-amc-act="reminded" data-stage="${stage}" title="Mark the ${stage}-day reminder as sent">${icon('check')}</button>` : '<span class="icon-gap"></span>'}
@@ -276,6 +281,7 @@ function bindAmc() {
     if (!d) return;
     const b = e.target.closest('[data-amc-act]');
     const act = b ? b.dataset.amcAct : 'open';
+    if (act === 'pay') { const p = partyOfDoc(d); if (!p) { toast('Give the party a company name first.', true); return; } await recordPayment(p, d.id); renderAmc(); renderAmcBanner(); return; }
     if (act === 'pdf') { b.disabled = true; b.classList.add('busy'); await exportPdf(clone(d)); b.disabled = false; b.classList.remove('busy'); return; }
     if (act === 'reminded') {
       const stage = Number(b.dataset.stage);

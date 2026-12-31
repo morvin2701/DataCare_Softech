@@ -944,6 +944,12 @@ a.icon-act { text-decoration: none; display: inline-grid; place-items: center; }
 .status-sel.s-Not-Renewed { background-color: #fdecec; color: #a52f2f; }
 .status-pill.s-Renewed { background: #e6f6ec; color: #1f7a42; }
 .status-pill.s-Not-Renewed { background: #fdecec; color: #a52f2f; }
+/* the AMC list carries six actions per row: tighter slots so the row fits a laptop screen without a scrollbar */
+#amcTable .acts { gap: 0; }
+#amcTable .icon-act, #amcTable .icon-gap { width: 28px; }
+#amcTable td:nth-child(2) .cell-sub { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#amcTable th, #amcTable td { padding-left: 11px; padding-right: 11px; }
+#amcTable td.act-col { padding-left: 4px; }
 .amc-pill { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .amc-pill.ok { background: #e6f6ec; color: #1f7a42; }
 .amc-pill.warn { background: #fff7da; color: #8a6400; }

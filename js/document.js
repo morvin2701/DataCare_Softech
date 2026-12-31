@@ -58,6 +58,10 @@ function headerContacts(d, S) {
 
 /** A fully paid invoice: nothing is payable any more, so the documents say "Paid" instead of "Payable". */
 const isPaidInvoice = d => d.type === 'invoice' && d.status === 'Paid';
+/** An AMC letter whose amount has been received in full – it prints as an AMC Invoice instead of a reminder. */
+const isPaidAmc = d => d.type === 'amc' && docTotals(d).total > 0 && docTotals(d).balance <= 0.004;
+/** The title a document carries: "AMC Reminder" until the AMC is paid, "AMC Invoice" once it is. */
+const docTitle = d => (isPaidAmc(d) ? 'AMC Invoice' : kindOf(d.type).title);
 
 /* ---------- QR code ----------
    Drawn onto a canvas and embedded as a PNG. (A size-less SVG shows on screen and in print, but comes out

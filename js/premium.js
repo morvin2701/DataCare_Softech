@@ -50,7 +50,7 @@ function brandName(S) {
 
 function premiumHeader(d, S, first) {
   const isInv = d.type === 'invoice';
-  const title = kindOf(d.type).title;
+  const title = docTitle(d);
   const addr = first ? String(((S.branches || {})[d.branch] || {}).address || '').trim() : '';   // the issuing branch's office address
   const brand = S.logo && S.logoHasName
     ? `<img class="p-logo-full${first ? '' : ' sm'}" src="${S.logo}" alt="">`
@@ -65,7 +65,7 @@ function premiumHeader(d, S, first) {
   const [own, other] = headerContacts(d, S);
   const ct = (icon, label, value) => value
     ? `<div class="p-ct">${icon}<div><small>${esc(label)}</small><b>${esc(value)}</b></div></div>` : '';
-  const paid = isPaidInvoice(d) ? '<div class="p-paid">Paid</div>' : d.type === 'amc' && d.status === 'Renewed' ? '<div class="p-paid">Renewed</div>' : '';
+  const paid = isPaidInvoice(d) || isPaidAmc(d) ? '<div class="p-paid">Paid</div>' : d.type === 'amc' && d.status === 'Renewed' ? '<div class="p-paid">Renewed</div>' : '';
   // the AMC letter: reference number under the brand on the left, date under the title on the right, both on one line
   const head = d.type === 'amc'
     ? `<div class="p-head amc">

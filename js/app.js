@@ -243,7 +243,7 @@ function formHTML(d) {
         : `<div class="seg" data-seg="branch">${regionCodes().map(c => `<button type="button" data-v="${c}">${esc(regionName(c))}</button>`).join('')}</div>`}</div>
     </div>
     <div class="row">
-      <label class="f">${kindOf(d.type).title} No.<input data-f="number" placeholder="Auto"></label>
+      <label class="f">${d.type === 'amc' ? 'AMC' : kindOf(d.type).title} No.<input data-f="number" placeholder="Auto"></label>
       <label class="f">Date<input type="date" data-f="date"></label>
     </div>
     <div class="hint" id="numHint"></div>
@@ -799,7 +799,7 @@ function renderPreview() {
   while (area.firstChild) prev.appendChild(area.firstChild);
   applyZoom();
   const b = BRANCH_NAMES[doc.branch];
-  $('#docLabel').textContent = `${kindOf(doc.type).title} ${doc.number || ''} · ${b}${isSaved(doc) ? '' : ' · new'}`;
+  $('#docLabel').textContent = `${docTitle(doc)} ${doc.number || ''} · ${b}${isSaved(doc) ? '' : ' · new'}`;
   $('#dirtyFlag').hidden = !dirty;
 }
 
@@ -817,7 +817,7 @@ function applyZoom() {
 function fileBase(d) {
   const clean = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
   const parts = [clean(d.customer.company).toUpperCase(), clean(d.customer.city).toUpperCase()].filter(Boolean);
-  const kind = kindOf(d.type).title;
+  const kind = docTitle(d);
   return `${parts.join(' - ') || kind}${parts.length ? ` - ${kind}` : ''} ${clean(d.number)}`.trim();
 }
 
@@ -1073,7 +1073,7 @@ function renderDocs() {
       <tr data-id="${d.id}" tabindex="0">
         <td>
           <div class="cell-main"><span class="type-dot ${d.type}"></span>${esc(d.number) || '<i class="muted">No number</i>'}</div>
-          <div class="cell-sub">${kindOf(d.type).title}${d.fromOrder || d.fromQuotation ? ` · from ${esc(d.fromOrder || d.fromQuotation)}` : ''}</div>
+          <div class="cell-sub">${docTitle(d)}${d.fromOrder || d.fromQuotation ? ` · from ${esc(d.fromOrder || d.fromQuotation)}` : ''}</div>
         </td>
         <td>
           <div class="cell-main">${esc(d.customer.company) || '<i class="muted">No company name</i>'}</div>
@@ -1155,7 +1155,7 @@ function exportCsv() {
   const cell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const rows = list.map(d => {
     const t = docTotals(d), c = d.customer;
-    return [d.number, kindOf(d.type).title, fmtDate(d.date), regionName(d.branch),
+    return [d.number, docTitle(d), fmtDate(d.date), regionName(d.branch),
       c.company, c.contact, c.city, c.country, c.mobile, c.email, d.currency,
       t.sub, t.disc, t.tax, t.total, t.adv, t.balance, d.status, d.fromQuotation || ''].map(cell).join(',');
   });

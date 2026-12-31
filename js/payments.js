@@ -147,7 +147,7 @@ function renderPayments() {
   const docRow = (d, invoiced) => {
     const f = payFigures(d); const inv = invoiced ? invoiceOf(d) : null;
     return `<tr data-open-doc="${d.id}" class="${invoiced ? 'muted-row' : ''}">
-      <td><div class="cell-main"><span class="type-dot ${d.type}"></span>${esc(d.number)}</div><div class="cell-sub">${kindOf(d.type).title}${inv ? ` · invoiced as ${esc(inv.number)}` : ''}</div></td>
+      <td><div class="cell-main"><span class="type-dot ${d.type}"></span>${esc(d.number)}</div><div class="cell-sub">${docTitle(d)}${inv ? ` · invoiced as ${esc(inv.number)}` : ''}</div></td>
       <td class="nowrap" data-l="Date">${esc(niceDate(d.date))}</td>
       <td class="num" data-l="Total">${amt(f.total, d.currency)}</td>
       <td class="num" data-l="Received">${invoiced ? '—' : amt(f.received, d.currency)}</td>
@@ -254,7 +254,8 @@ async function recordPayment(party, presetDocId) {
   const open = party.docs.filter(d => payFigures(d).due > 0.004);
   if (!open.length) { toast(`${party.name} has nothing due.`); return; }
   if (!open.every(canEdit)) { toast(`Only ${theTeam(party.branch)} can record payments for ${party.name}.`, true); return; }
-  const cur = (open.find(d => d.id === presetDocId) || open[0]).currency;
+  const preset = open.find(d => d.id === presetDocId) || null;   // opened from one document: its balance is filled in
+  const cur = (preset || open[0]).currency;
   const dueAll = round2(open.reduce((s, d) => s + payFigures(d).due, 0));
   const names = (employees || []).map(e => e.name);
   const me = USER && names.includes(USER.displayName) ? USER.displayName : '';
@@ -262,12 +263,12 @@ async function recordPayment(party, presetDocId) {
     title: `Record payment – ${party.name}`,
     ok: 'Save payment',
     fields: [
-      { name: 'amount', label: `Amount received (${cur})`, type: 'number', step: '0.01', min: '0.01', inputmode: 'decimal', required: true, placeholder: '0.00', hint: `Due from this party: ${money(dueAll, cur)}` },
+      { name: 'amount', label: `Amount received (${cur})`, type: 'number', step: '0.01', min: '0.01', inputmode: 'decimal', required: true, placeholder: '0.00', value: preset ? payFigures(preset).due : '', hint: `Due from this party: ${money(dueAll, cur)}` },
       { name: 'date', label: 'Date received', type: 'date', value: todayISO(), required: true },
       { name: 'mode', label: 'Payment mode', type: 'select', value: 'Online / UPI', options: [...PAYMENT_MODES, 'Other'].map(m => [m, m]) },   // the same modes as the document's payment box
       { name: 'ref', label: 'Reference (UTR / cheque no.)', placeholder: 'optional' },
-      { name: 'apply', label: 'Apply to', type: 'select', full: true, value: presetDocId && open.some(d => d.id === presetDocId) ? presetDocId : 'auto',
-        options: [['auto', `Oldest due first (automatic) – ${open.length} document${open.length === 1 ? '' : 's'}`], ...open.map(d => [d.id, `${d.number} · ${kindOf(d.type).title} · due ${money(payFigures(d).due, d.currency)}`])] },
+      { name: 'apply', label: 'Apply to', type: 'select', full: true, value: preset ? presetDocId : 'auto',
+        options: [['auto', `Oldest due first (automatic) – ${open.length} document${open.length === 1 ? '' : 's'}`], ...open.map(d => [d.id, `${d.number} · ${docTitle(d)} · due ${money(payFigures(d).due, d.currency)}`])] },
       { name: 'by', label: 'Received by', type: 'select', value: me || names[0] || '', options: [['', '— select employee —'], ...names.map(n => [n, n])], full: !!names.length },
       { name: 'note', label: 'Note', placeholder: 'optional – e.g. 2nd instalment', full: true }
     ],
@@ -481,7 +482,7 @@ function receiptPage(r, S0) {
     <div class="rcpt-pend"><div class="rcpt-h">${pending.length ? `Outstanding documents · as on ${esc(fmtDate(today))}` : 'Account status'}</div>
     ${pending.length ? `<table class="pend"><colgroup><col style="width:34%"><col style="width:14%"><col style="width:17%"><col style="width:17%"><col style="width:18%"></colgroup>
       <thead><tr><th>Document</th><th>Date</th><th class="amt">Total</th><th class="amt">Received</th><th class="amt">Balance due</th></tr></thead>
-      <tbody>${pending.slice(0, 5).map(d => { const f = payFigures(d); return `<tr><td><b>${esc(d.number)}</b> <span class="rcpt-dim">${kindOf(d.type).title}</span></td><td>${esc(fmtDate(d.date))}</td><td class="amt">${amt(f.total, d.currency)}</td><td class="amt">${amt(f.received, d.currency)}</td><td class="amt due">${amt(f.due, d.currency)}</td></tr>`; }).join('')}
+      <tbody>${pending.slice(0, 5).map(d => { const f = payFigures(d); return `<tr><td><b>${esc(d.number)}</b> <span class="rcpt-dim">${docTitle(d)}</span></td><td>${esc(fmtDate(d.date))}</td><td class="amt">${amt(f.total, d.currency)}</td><td class="amt">${amt(f.received, d.currency)}</td><td class="amt due">${amt(f.due, d.currency)}</td></tr>`; }).join('')}
       ${pending.length > 5 ? `<tr><td colspan="5" class="rcpt-dim">and ${pending.length - 5} more document${pending.length - 5 === 1 ? '' : 's'}</td></tr>` : ''}</tbody></table>`
       : `<div class="rcpt-clear">✓ All documents of ${esc(r.party.name)} are fully paid. Thank you!</div>`}</div>` : ''}
 
